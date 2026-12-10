@@ -1,10 +1,10 @@
 // =======================================================
 // WEBSITE NAME (NICKNAME)
 // =======================================================
-var website_name = "YASIN";
+var website_name = "RAKIB TOPUP BD";
 
 // =======================================================
-// TELEGRAM CHANNEL LINK
+// TELEGRAM CHANNEL LINK@Hassan1md
 // =======================================================
 var telegram_channel_link = "telegram channel link";
 
@@ -14,7 +14,7 @@ var telegram_channel_link = "telegram channel link";
 var telegram_group_link = "telegram group link";
 
 // =======================================================
-// YOUTUBE CHANNEL LINK
+// YOUTUBE CHANNEL LINKhttps://www.youtube.com/@ARERAKIB-q2n
 // =======================================================
 var youtube_channel_link = "YouTube channel link";
 
