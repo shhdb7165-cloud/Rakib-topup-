@@ -1,0 +1,12 @@
+FIREBASE CONFIG SETUP
+
+1) Open Firebase Console and select your project.
+2) Authentication > Sign-in method > enable Google.
+3) Project settings > General > Your apps > select Web app.
+4) Copy the Firebase web config values into google-login.html.
+5) Authentication > Settings > Authorized domains: add your website hostname.
+
+Important:
+- This package is a starter Google sign-in page, not yet merged into FFX.html.
+- Do not share passwords, service-account JSON files, or private keys.
+- A successful Google sign-in does not automatically add money to a top-up wallet.
