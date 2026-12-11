@@ -1,0 +1,56 @@
+<!-- RAKIB TOPUP BD: bKash + Nagad manual payment add-on
+     This is NOT automatic payment verification.
+     Insert inside the existing Add Money section of FFX.html.
+-->
+<div id="rakibPaymentAddon" class="rt-payment">
+  <h2>পেমেন্ট মাধ্যম নির্বাচন করুন</h2>
+  <p class="rt-note">নিচের নম্বরে Send Money করার পর Transaction ID জমা দিন।</p>
+
+  <div class="rt-method rt-nagad">
+    <h3>Nagad</h3>
+    <p class="rt-number">01602133359</p>
+    <button type="button" onclick="rtCopy('01602133359')">নম্বর কপি করুন</button>
+  </div>
+
+  <div class="rt-method rt-bkash">
+    <h3>bKash</h3>
+    <p class="rt-number">01997554080</p>
+    <button type="button" onclick="rtCopy('01997554080')">নম্বর কপি করুন</button>
+  </div>
+
+  <label for="rtTrx">Transaction ID</label>
+  <input id="rtTrx" type="text" autocomplete="off" placeholder="Transaction ID লিখুন">
+  <button type="button" onclick="rtSubmit()">জমা দিন</button>
+  <p id="rtPaymentMsg" class="rt-note" aria-live="polite"></p>
+</div>
+
+<style>
+.rt-payment{max-width:460px;margin:18px auto;padding:18px;background:#101b35;color:#fff;border-radius:16px;font-family:Arial,sans-serif}
+.rt-payment h2{text-align:center;margin:0 0 8px}
+.rt-note{font-size:14px;line-height:1.5;color:#d7e2f5}
+.rt-method{margin:14px 0;padding:16px;border-radius:12px;background:#263653;text-align:center}
+.rt-nagad h3{color:#ff9b28}.rt-bkash h3{color:#f58bb5}
+.rt-number{font-size:23px;font-weight:700;letter-spacing:1px;margin:10px 0}
+.rt-payment button{border:0;border-radius:8px;padding:11px 16px;background:#1769ff;color:#fff;font-weight:700;cursor:pointer}
+.rt-payment label{display:block;margin:14px 0 6px}
+.rt-payment input{box-sizing:border-box;width:100%;padding:12px;border:1px solid #52627e;border-radius:8px;margin-bottom:10px}
+</style>
+
+<script>
+function rtCopy(number){
+  if(navigator.clipboard && window.isSecureContext){
+    navigator.clipboard.writeText(number).then(function(){
+      alert('নম্বর কপি হয়েছে');
+    }).catch(function(){ alert('নম্বরটি হাতে কপি করুন: '+number); });
+  } else {
+    alert('নম্বরটি কপি করুন: '+number);
+  }
+}
+function rtSubmit(){
+  var trx=document.getElementById('rtTrx').value.trim();
+  var msg=document.getElementById('rtPaymentMsg');
+  if(!trx){msg.textContent='Transaction ID লিখুন।';return;}
+  msg.textContent='Transaction ID নেওয়া হয়েছে: '+trx+
+    '। এটি এখনো যাচাই বা Wallet-এ যোগ হয়নি। Admin-এর মাধ্যমে যাচাই করতে হবে।';
+}
+</script>
