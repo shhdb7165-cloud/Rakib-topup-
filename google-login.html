@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RAKIB TOPUP BD - Google Login</title>
+  <style>
+    *{box-sizing:border-box} body{margin:0;min-height:100vh;display:grid;place-items:center;
+    font-family:Arial,sans-serif;background:#f1f5ff;color:#14213d;padding:20px}
+    .card{width:min(100%,390px);background:#fff;padding:28px;border-radius:18px;
+    box-shadow:0 12px 35px #102a5530;text-align:center}
+    h1{font-size:23px;margin:0 0 8px;color:#123477} p{color:#526078;line-height:1.5}
+    button{width:100%;padding:13px 16px;border:0;border-radius:10px;font-size:16px;
+    font-weight:700;cursor:pointer;margin-top:12px}
+    #login{background:#1769e0;color:white} #logout{background:#e8eef9;color:#18345f}
+    #status{font-size:14px;overflow-wrap:anywhere;margin-top:16px}
+    .hidden{display:none}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>RAKIB TOPUP BD</h1>
+    <p>Google অ্যাকাউন্ট দিয়ে লগইন করুন</p>
+    <button id="login">Google দিয়ে Login</button>
+    <button id="logout" class="hidden">Logout</button>
+    <p id="status">লগইন করা হয়নি।</p>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+    // Firebase Console > Project settings > Your apps > Web app থেকে config বসান।
+    const firebaseConfig = {
+      apiKey: "PASTE_YOUR_API_KEY",
+      authDomain: "PASTE_YOUR_PROJECT_ID.firebaseapp.com",
+      projectId: "PASTE_YOUR_PROJECT_ID",
+      appId: "PASTE_YOUR_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const provider = new GoogleAuthProvider();
+
+    const loginBtn = document.getElementById("login");
+    const logoutBtn = document.getElementById("logout");
+    const status = document.getElementById("status");
+
+    loginBtn.addEventListener("click", async () => {
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (error) {
+        status.textContent = "Login হয়নি: " + error.message;
+      }
+    });
+
+    logoutBtn.addEventListener("click", async () => {
+      try { await signOut(auth); }
+      catch (error) { status.textContent = "Logout হয়নি: " + error.message; }
+    });
+
+    onAuthStateChanged(auth, user => {
+      if (user) {
+        status.textContent = "লগইন হয়েছে: " + (user.displayName || user.email);
+        loginBtn.classList.add("hidden");
+        logoutBtn.classList.remove("hidden");
+      } else {
+        status.textContent = "লগইন করা হয়নি।";
+        loginBtn.classList.remove("hidden");
+        logoutBtn.classList.add("hidden");
+      }
+    });
+  </script>
+</body>
+</html>
