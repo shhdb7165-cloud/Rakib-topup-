@@ -1588,7 +1588,20 @@ html,body,.pk,.po,.btn,.pay,.q,.card,.nav a,.pv-back{touch-action:manipulation}
       <button type="button" data-v="50">৳ 50</button><button type="button" data-v="100">৳ 100</button><button type="button" data-v="200">৳ 200</button>
       <button type="button" data-v="500">৳ 500</button><button type="button" data-v="1000">৳ 1000</button><button type="button" data-v="2000">৳ 2000</button>
     </div>
-    <div class="am-ok"><svg class="i"><use href="#chk"/></svg>টাকা সরাসরি আপনার ওয়ালেটে যোগ হবে</div>
+    <div class="am-ok"><svg class="i"><use href="#chk"/></svg>পেমেন্ট যাচাইয়ের পর ব্যালেন্স যোগ করা হবে</div>
+    <section class="am-pay-methods" aria-label="Manual payment instructions" style="margin:16px 0;padding:16px;border:1px solid #e5e7eb;border-radius:14px;background:#fff">
+      <h3 style="margin:0 0 8px;font-size:17px">ম্যানুয়াল পেমেন্ট (Personal)</h3>
+      <p style="margin:0 0 12px;font-size:13px;color:#64748b">উপরে টাকার পরিমাণ দেওয়ার পর নিচের নম্বরে Send Money করুন। পাঠানোর আগে নম্বর যাচাই করুন।</p>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #eee">
+        <span><b>bKash Personal</b><br><span id="bkashNumber">01997554080</span></span>
+        <button type="button" class="am-go" style="width:auto;padding:9px 14px" onclick="copyPaymentNumber('bkashNumber')">Copy</button>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0">
+        <span><b>Nagad Personal</b><br><span id="nagadNumber">01602133359</span></span>
+        <button type="button" class="am-go" style="width:auto;padding:9px 14px" onclick="copyPaymentNumber('nagadNumber')">Copy</button>
+      </div>
+      <p style="margin:10px 0 0;font-size:13px;color:#64748b">পেমেন্টের পর Transaction ID সংরক্ষণ করুন এবং সাপোর্টে পাঠান। যাচাই না হওয়া পর্যন্ত ওয়ালেটে টাকা যোগ হবে না।</p>
+    </section>
     <div class="am-lg" id="amLg"><svg class="i"><use href="#user"/></svg>টাকা যোগ করতে আগে লগইন করুন</div>
     <button class="am-go" type="button" id="amGo"><svg class="i"><use href="#shield"/></svg><span id="amGoTx">Add Money Securely</span><svg class="i"><use href="#arr"/></svg></button>
   </section>
@@ -3273,6 +3286,25 @@ setInterval(fetchFreshAccountConfig, 15000);
 })();
 </script>
 <script>
+// Copy bKash/Nagad payment number
+function copyPaymentNumber(id){
+  var el=document.getElementById(id); if(!el) return;
+  var value=el.textContent.trim();
+  if(navigator.clipboard && window.isSecureContext){
+    navigator.clipboard.writeText(value).then(function(){showPaymentCopyToast();}).catch(function(){fallbackCopyPayment(value);});
+  } else { fallbackCopyPayment(value); }
+}
+function fallbackCopyPayment(value){
+  var ta=document.createElement('textarea'); ta.value=value; document.body.appendChild(ta); ta.select();
+  try{document.execCommand('copy'); showPaymentCopyToast();}catch(e){}
+  document.body.removeChild(ta);
+}
+function showPaymentCopyToast(){
+  var t=document.getElementById('toast'); if(!t)return; t.textContent='নম্বর কপি হয়েছে'; t.classList.add('show');
+  setTimeout(function(){t.classList.remove('show');},1800);
+}
+</script>
+<script>
 // ==========================================
 // 16. LOGIN PAGE
 // ==========================================
@@ -3328,7 +3360,7 @@ setInterval(fetchFreshAccountConfig, 15000);
     if(!amt||amt<MIN){ toast('কমপক্ষে '+MIN+' ৳ লিখুন'); inp.focus(); return; }
     // পেমেন্ট সিস্টেম যুক্ত করলে window.onAddMoney = function(d){...} সেট করুন
     if(typeof window.onAddMoney==='function') window.onAddMoney({amount:amt});
-    else toast('পেমেন্ট সিস্টেম এখনও যুক্ত করা হয়নি');
+    else toast('Transaction ID সাপোর্টে পাঠান; যাচাইয়ের পর ব্যালেন্স যোগ হবে');
   };
 
   var panel=$('accPanel');
