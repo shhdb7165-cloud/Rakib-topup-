@@ -1593,11 +1593,17 @@ html,body,.pk,.po,.btn,.pay,.q,.card,.nav a,.pv-back{touch-action:manipulation}
       <h3 style="margin:0 0 8px;font-size:17px">ম্যানুয়াল পেমেন্ট (Personal)</h3>
       <p style="margin:0 0 12px;font-size:13px;color:#64748b">উপরে টাকার পরিমাণ দেওয়ার পর নিচের নম্বরে Send Money করুন। পাঠানোর আগে নম্বর যাচাই করুন।</p>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #eee">
-        <span><b>bKash Personal</b><br><span id="bkashNumber">01997554080</span></span>
+        <span style="display:flex;align-items:center;gap:10px">
+          <span aria-label="bKash logo" style="width:42px;height:42px;border-radius:12px;background:#e2136e;display:grid;place-items:center;color:#fff;font-size:21px;font-weight:900;letter-spacing:-2px">bK</span>
+          <span><b style="color:#e2136e">bKash Personal</b><br><span id="bkashNumber">01997554080</span></span>
+        </span>
         <button type="button" class="am-go" style="width:auto;padding:9px 14px" onclick="copyPaymentNumber('bkashNumber')">Copy</button>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0">
-        <span><b>Nagad Personal</b><br><span id="nagadNumber">01602133359</span></span>
+        <span style="display:flex;align-items:center;gap:10px">
+          <span aria-label="Nagad logo" style="width:42px;height:42px;border-radius:12px;background:#f58220;display:grid;place-items:center;color:#fff;font-size:19px;font-weight:900">ন</span>
+          <span><b style="color:#e87517">Nagad Personal</b><br><span id="nagadNumber">01602133359</span></span>
+        </span>
         <button type="button" class="am-go" style="width:auto;padding:9px 14px" onclick="copyPaymentNumber('nagadNumber')">Copy</button>
       </div>
       <p style="margin:10px 0 0;font-size:13px;color:#64748b">পেমেন্টের পর Transaction ID সংরক্ষণ করুন এবং সাপোর্টে পাঠান। যাচাই না হওয়া পর্যন্ত ওয়ালেটে টাকা যোগ হবে না।</p>
