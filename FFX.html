@@ -17,6 +17,7 @@
 // INSTANT CONFIG LOADER & CACHE-BUSTER (Render Live Update)
 // =======================================================
 window.ACCOUNT_CONFIG = window.ACCOUNT_CONFIG || {};
+window.FFX_AUTH_USER = window.FFX_AUTH_USER || { loggedIn: false };
 
 function syncAccountLinks() {
   var siteName = (typeof website_name !== 'undefined' ? website_name : (window.website_name || (window.ACCOUNT_CONFIG && window.ACCOUNT_CONFIG.websiteName) || '')).trim();
@@ -2246,7 +2247,7 @@ setInterval(fetchFreshAccountConfig, 15000);
     avatar: ''                // প্রোফাইল ছবির লিংক (ফাঁকা থাকলে ডিফল্ট আইকন)
   };
   var LOGIN_URL = '#login';
-  var LOGOUT_URL = '#';
+  var LOGOUT_URL = '/auth/logout';
 
   var panel = document.getElementById('accPanel');
   var navLinks = [].slice.call(document.querySelectorAll('nav.nav a'));
@@ -2271,6 +2272,25 @@ setInterval(fetchFreshAccountConfig, 15000);
       if (u && u !== '#') location.href = u;
     };
   })();
+
+  window.updateAccountMenuProfile=function(p){
+    p=p||{};
+    USER.loggedIn=!!p.loggedIn;
+    USER.name=p.name||'';
+    USER.email=p.email||'';
+    USER.avatar=p.avatar||'';
+    var n=USER.name?USER.name.trim():'';
+    document.getElementById('accName').textContent=USER.loggedIn&&n?'Hi, '+n:'Hi, Guest';
+    document.getElementById('accMail').textContent=USER.loggedIn&&USER.email?USER.email:'লগইন করে অর্ডার করুন';
+    var box=document.getElementById('accAv');
+    if(box){
+      box.innerHTML='';
+      if(USER.avatar){var im=document.createElement('img');im.src=USER.avatar;im.alt='Profile';box.appendChild(im);}
+      else box.innerHTML='<svg class="i"><use href="#user"></use></svg>';
+    }
+    var lo=document.getElementById('accLo');
+    if(lo){lo.querySelector('span').textContent=USER.loggedIn?'Logout':'Login';lo.querySelector('use').setAttribute('href',USER.loggedIn?'#a-power':'#a-in');}
+  };
 
   function setNav(open){
     if (!navHome || !navAcc) return;
@@ -2327,7 +2347,8 @@ setInterval(fetchFreshAccountConfig, 15000);
 // ==========================================
 (function(){
   // লগইন সিস্টেম যুক্ত করলে এটা true করে দিন
-  var isLoggedIn=false;
+  var isLoggedIn=!!(window.FFX_AUTH_USER && window.FFX_AUTH_USER.loggedIn);
+  window.addEventListener('ffx-auth-change',function(e){ isLoggedIn=!!(e.detail && e.detail.loggedIn); upd(); });
   var LOGIN_URL='#login';
 
   var home=document.getElementById('homeView'), ff=document.getElementById('ffView'), foot=document.getElementById('siteFooter');
@@ -2403,7 +2424,8 @@ setInterval(fetchFreshAccountConfig, 15000);
 // ==========================================
 (function(){
   // লগইন সিস্টেম যুক্ত করলে এটা true করে দিন
-  var isLoggedIn=false;
+  var isLoggedIn=!!(window.FFX_AUTH_USER && window.FFX_AUTH_USER.loggedIn);
+  window.addEventListener('ffx-auth-change',function(e){ isLoggedIn=!!(e.detail && e.detail.loggedIn); upd(); });
   var LOGIN_URL='#login';
 
   var BALANCE=0;          // ইউজারের ওয়ালেট ব্যালেন্স (ব্যাকএন্ড থেকে বসান)
@@ -2486,7 +2508,8 @@ setInterval(fetchFreshAccountConfig, 15000);
 // ==========================================
 (function(){
   // লগইন সিস্টেম যুক্ত করলে এটা true করে দিন
-  var isLoggedIn=false;
+  var isLoggedIn=!!(window.FFX_AUTH_USER && window.FFX_AUTH_USER.loggedIn);
+  window.addEventListener('ffx-auth-change',function(e){ isLoggedIn=!!(e.detail && e.detail.loggedIn); upd(); });
   var LOGIN_URL='#login';
 
   var BALANCE=0;          // ইউজারের ওয়ালেট ব্যালেন্স (ব্যাকএন্ড থেকে বসান)
@@ -2569,7 +2592,8 @@ setInterval(fetchFreshAccountConfig, 15000);
 // ==========================================
 (function(){
   // লগইন সিস্টেম যুক্ত করলে এটা true করে দিন
-  var isLoggedIn=false;
+  var isLoggedIn=!!(window.FFX_AUTH_USER && window.FFX_AUTH_USER.loggedIn);
+  window.addEventListener('ffx-auth-change',function(e){ isLoggedIn=!!(e.detail && e.detail.loggedIn); upd(); });
   var LOGIN_URL='#login';
 
   var BALANCE=0;          // ইউজারের ওয়ালেট ব্যালেন্স (ব্যাকএন্ড থেকে বসান)
@@ -2652,7 +2676,8 @@ setInterval(fetchFreshAccountConfig, 15000);
 // ==========================================
 (function(){
   // লগইন সিস্টেম যুক্ত করলে এটা true করে দিন
-  var isLoggedIn=false;
+  var isLoggedIn=!!(window.FFX_AUTH_USER && window.FFX_AUTH_USER.loggedIn);
+  window.addEventListener('ffx-auth-change',function(e){ isLoggedIn=!!(e.detail && e.detail.loggedIn); upd(); });
   var LOGIN_URL='#login';
 
   var BALANCE=0;          // ইউজারের ওয়ালেট ব্যালেন্স (ব্যাকএন্ড থেকে বসান)
@@ -2735,7 +2760,8 @@ setInterval(fetchFreshAccountConfig, 15000);
 // ==========================================
 (function(){
   // লগইন সিস্টেম যুক্ত করলে এটা true করে দিন
-  var isLoggedIn=false;
+  var isLoggedIn=!!(window.FFX_AUTH_USER && window.FFX_AUTH_USER.loggedIn);
+  window.addEventListener('ffx-auth-change',function(e){ isLoggedIn=!!(e.detail && e.detail.loggedIn); upd(); });
   var LOGIN_URL='#login';
 
   var BALANCE=0;          // ইউজারের ওয়ালেট ব্যালেন্স (ব্যাকএন্ড থেকে বসান)
@@ -3316,7 +3342,7 @@ function showPaymentCopyToast(){
 // ==========================================
 (function(){
   // Google লগইন সিস্টেম যুক্ত করলে এখানে আপনার লিংক বসান (যেমন: '/auth/google')
-  var GOOGLE_LOGIN_URL = '#';
+  var GOOGLE_LOGIN_URL = '/auth/google';
   var panel=document.getElementById('accPanel');
   function sync(){
     if(location.hash==='#login'){
@@ -3327,7 +3353,6 @@ function showPaymentCopyToast(){
   }
   document.getElementById('lgGoogle').onclick=function(){
     if(GOOGLE_LOGIN_URL && GOOGLE_LOGIN_URL!=='#') location.href=GOOGLE_LOGIN_URL;
-    else { var t=document.getElementById('toast'); t.textContent='Google লগইন এখনও যুক্ত করা হয়নি'; t.classList.add('show'); setTimeout(function(){t.classList.remove('show')},2400); }
   };
   window.addEventListener('hashchange',sync); sync();
 })();
@@ -3378,5 +3403,51 @@ function showPaymentCopyToast(){
   window.addEventListener('hashchange',sync); sync();
 })();
 </script>
+
+<script>
+// Google account session -> existing User Profile / account menu.
+(function(){
+  function toast(message){
+    var t=document.getElementById('toast');
+    if(!t)return;
+    t.textContent=message;
+    t.classList.add('show');
+    setTimeout(function(){t.classList.remove('show');},2600);
+  }
+  function applyUser(user){
+    user=user||{loggedIn:false};
+    window.FFX_AUTH_USER=user;
+    if(typeof window.setProfile==='function'){
+      window.setProfile({
+        loggedIn:!!user.loggedIn,
+        name:user.name||'',
+        email:user.email||'',
+        avatar:user.avatar||'',
+        verified:!!user.verified,
+        balance:0,
+        orders:0,
+        codes:0
+      });
+    }
+    if(typeof window.updateAccountMenuProfile==='function') window.updateAccountMenuProfile(user);
+    window.dispatchEvent(new CustomEvent('ffx-auth-change',{detail:{loggedIn:!!user.loggedIn}}));
+  }
+  fetch('/auth/me',{method:'GET',credentials:'same-origin',cache:'no-store'})
+    .then(function(r){if(!r.ok)throw new Error('session');return r.json();})
+    .then(applyUser)
+    .catch(function(){applyUser({loggedIn:false});});
+
+  var params=new URLSearchParams(location.search);
+  if(params.get('auth')==='success'){
+    toast('Google দিয়ে লগইন সফল হয়েছে');
+    history.replaceState(null,'',location.pathname+location.hash);
+  }else if(params.get('auth_error')){
+    var reason=params.get('auth_error');
+    toast(reason==='not_configured'?'Google Login সেটআপ করা হয়নি': 'Google Login সম্পন্ন হয়নি, আবার চেষ্টা করুন');
+    history.replaceState(null,'',location.pathname+location.hash);
+  }
+})();
+</script>
+
 </body>
 </html>

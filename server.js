@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const zlib = require('zlib');
+const https = require('https');
 
 const GH_TOKEN = process.env['FFX-G'] || process.env.FFX_G || '';
 const GH_REPO = (process.env['FFX-REPO'] || process.env.FFX_REPO || process.env.RENDER_GIT_REPO_SLUG || '').trim();
@@ -20,6 +21,18 @@ const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 const SESSION_MS = 12 * 60 * 60 * 1000;
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
+
+// Google OAuth 2.0 / OpenID Connect configuration (set these in hosting Environment).
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
+const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || '';
+const GOOGLE_CALLBACK_URL = process.env.GOOGLE_CALLBACK_URL || '';
+const GOOGLE_SESSION_SECRET = process.env.GOOGLE_SESSION_SECRET || '';
+const GOOGLE_SESSION_COOKIE = 'ffx_google_session';
+const GOOGLE_STATE_COOKIE = 'ffx_google_state';
+const GOOGLE_OAUTH_STATE_TTL = 10 * 60 * 1000;
+const GOOGLE_PENDING_STATES = new Map();
+let googleJwksCache = null;
+let googleJwksExpires = 0;
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -551,6 +564,234 @@ function isAuthed(req) {
   return checkToken(h.startsWith('Bearer ') ? h.slice(7).trim() : '');
 }
 
+
+// ---------------- Google Login helpers ----------------
+function b64url(buf) {
+  return Buffer.from(buf).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+}
+function fromB64url(value) {
+  let s = String(value || '').replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  return Buffer.from(s, 'base64');
+}
+function googleConfigured() {
+  return !!(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET && GOOGLE_CALLBACK_URL && GOOGLE_SESSION_SECRET && GOOGLE_SESSION_SECRET.length >= 32);
+}
+function googleHttpsRequest(url, method, body, headers) {
+  return new Promise(function (resolve, reject) {
+    const req = https.request(url, {
+      method: method || 'GET',
+      headers: headers || {},
+      timeout: 12000
+    }, function (res) {
+      const chunks = []; let size = 0;
+      res.on('data', function (chunk) {
+        size += chunk.length;
+        if (size > 1024 * 1024) { req.destroy(new Error('Google response too large')); return; }
+        chunks.push(chunk);
+      });
+      res.on('end', function () {
+        const raw = Buffer.concat(chunks).toString('utf8');
+        let data = null;
+        try { data = raw ? JSON.parse(raw) : {}; } catch (e) { return reject(new Error('Invalid response from Google')); }
+        resolve({ status: res.statusCode || 0, headers: res.headers, data: data });
+      });
+    });
+    req.on('timeout', function () { req.destroy(new Error('Google request timed out')); });
+    req.on('error', reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+function googleCookieSecure(req) {
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  return !!(req.socket && req.socket.encrypted) || proto === 'https' || process.env.NODE_ENV === 'production';
+}
+function googleCookieLine(name, value, maxAge, req) {
+  const secure = googleCookieSecure(req) ? '; Secure' : '';
+  return name + '=' + value + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' + maxAge + secure;
+}
+function setGoogleSessionCookie(res, req, value, maxAge) {
+  res.setHeader('Set-Cookie', googleCookieLine(GOOGLE_SESSION_COOKIE, value, maxAge, req));
+}
+function getCookie(req, name) {
+  const all = String(req.headers.cookie || '').split(';');
+  for (let i = 0; i < all.length; i++) {
+    const p = all[i].trim().split('=');
+    if (p.shift() === name) return p.join('=');
+  }
+  return '';
+}
+function makeGoogleSession(user) {
+  const now = Math.floor(Date.now() / 1000);
+  const payload = {
+    sub: user.sub,
+    name: String(user.name || '').slice(0, 120),
+    email: String(user.email || '').slice(0, 254),
+    picture: String(user.picture || '').slice(0, 1000),
+    emailVerified: !!user.emailVerified,
+    iat: now,
+    exp: now + Math.floor(SESSION_MS / 1000)
+  };
+  const encoded = b64url(Buffer.from(JSON.stringify(payload), 'utf8'));
+  const signature = b64url(crypto.createHmac('sha256', GOOGLE_SESSION_SECRET).update(encoded).digest());
+  return encoded + '.' + signature;
+}
+function getGoogleSession(req) {
+  if (!googleConfigured()) return null;
+  const token = getCookie(req, GOOGLE_SESSION_COOKIE);
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const expected = b64url(crypto.createHmac('sha256', GOOGLE_SESSION_SECRET).update(parts[0]).digest());
+  if (!safeEq(parts[1], expected)) return null;
+  let p;
+  try { p = JSON.parse(fromB64url(parts[0]).toString('utf8')); } catch (e) { return null; }
+  const now = Math.floor(Date.now() / 1000);
+  if (!p || typeof p.sub !== 'string' || !p.sub || !p.email || !p.emailVerified || !Number.isFinite(p.exp) || p.exp <= now || p.iat > now + 60) return null;
+  return {
+    loggedIn: true,
+    sub: p.sub,
+    name: p.name || '',
+    email: p.email,
+    avatar: p.picture || '',
+    verified: true,
+    emailVerified: true
+  };
+}
+function sendRedirect(res, location, extraHeaders) {
+  const headers = Object.assign({ 'Location': location, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }, extraHeaders || {});
+  res.writeHead(302, headers);
+  res.end();
+}
+async function getGoogleJwks() {
+  if (googleJwksCache && googleJwksExpires > Date.now()) return googleJwksCache;
+  const response = await googleHttpsRequest('https://www.googleapis.com/oauth2/v3/certs', 'GET');
+  if (response.status !== 200 || !response.data || !Array.isArray(response.data.keys)) throw new Error('Google signing keys unavailable');
+  googleJwksCache = response.data.keys;
+  const cacheHeader = String(response.headers['cache-control'] || '');
+  const maxAge = /max-age=(\d+)/i.exec(cacheHeader);
+  googleJwksExpires = Date.now() + (maxAge ? Math.min(Number(maxAge[1]), 86400) : 3600) * 1000;
+  return googleJwksCache;
+}
+async function verifyGoogleIdToken(idToken, expectedNonce) {
+  const parts = String(idToken || '').split('.');
+  if (parts.length !== 3) throw new Error('Invalid Google ID token');
+  let header, claims;
+  try {
+    header = JSON.parse(fromB64url(parts[0]).toString('utf8'));
+    claims = JSON.parse(fromB64url(parts[1]).toString('utf8'));
+  } catch (e) { throw new Error('Invalid Google ID token'); }
+  if (!header || header.alg !== 'RS256' || !header.kid) throw new Error('Unsupported Google ID token');
+  let keys = await getGoogleJwks();
+  let jwk = keys.find(function (k) { return k.kid === header.kid && k.kty === 'RSA' && (!k.use || k.use === 'sig'); });
+  if (!jwk) {
+    googleJwksExpires = 0;
+    keys = await getGoogleJwks();
+    jwk = keys.find(function (k) { return k.kid === header.kid && k.kty === 'RSA' && (!k.use || k.use === 'sig'); });
+  }
+  if (!jwk) throw new Error('Google signing key not found');
+  const publicKey = crypto.createPublicKey({ key: jwk, format: 'jwk' });
+  const signed = Buffer.from(parts[0] + '.' + parts[1], 'utf8');
+  if (!crypto.verify('RSA-SHA256', signed, publicKey, fromB64url(parts[2]))) throw new Error('Google ID token signature invalid');
+  const now = Math.floor(Date.now() / 1000);
+  const audienceOk = claims.aud === GOOGLE_CLIENT_ID || (Array.isArray(claims.aud) && claims.aud.indexOf(GOOGLE_CLIENT_ID) !== -1);
+  if (claims.iss !== 'https://accounts.google.com' && claims.iss !== 'accounts.google.com') throw new Error('Invalid Google issuer');
+  if (!audienceOk || (claims.azp && claims.azp !== GOOGLE_CLIENT_ID)) throw new Error('Invalid Google audience');
+  if (!Number.isFinite(claims.exp) || claims.exp <= now - 60 || !Number.isFinite(claims.iat) || claims.iat > now + 60) throw new Error('Google ID token expired');
+  if (claims.nonce !== expectedNonce) throw new Error('Google nonce mismatch');
+  if (!claims.sub || !claims.email || !(claims.email_verified === true || claims.email_verified === 'true')) throw new Error('Google email is not verified');
+  let picture = '';
+  try { const u = new URL(String(claims.picture || '')); if (u.protocol === 'https:') picture = u.toString(); } catch (e) {}
+  return {
+    sub: String(claims.sub),
+    name: String(claims.name || claims.given_name || claims.email).slice(0, 120),
+    email: String(claims.email).slice(0, 254),
+    picture: picture,
+    emailVerified: true
+  };
+}
+async function handleGoogleAuth(req, res, pathname) {
+  try {
+    if (req.method === 'GET' && pathname === '/auth/google') {
+      if (!googleConfigured()) {
+        res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end('Google Login সেটআপ করা হয়নি। GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_CALLBACK_URL এবং 32+ অক্ষরের GOOGLE_SESSION_SECRET সেট করুন।');
+      }
+      const state = b64url(crypto.randomBytes(32));
+      const nonce = b64url(crypto.randomBytes(32));
+      const verifier = b64url(crypto.randomBytes(48));
+      const challenge = b64url(crypto.createHash('sha256').update(verifier).digest());
+      GOOGLE_PENDING_STATES.set(state, { nonce: nonce, verifier: verifier, expires: Date.now() + GOOGLE_OAUTH_STATE_TTL });
+      GOOGLE_PENDING_STATES.forEach(function (v, k) { if (v.expires < Date.now()) GOOGLE_PENDING_STATES.delete(k); });
+      const params = new URLSearchParams({
+        client_id: GOOGLE_CLIENT_ID,
+        redirect_uri: GOOGLE_CALLBACK_URL,
+        response_type: 'code',
+        scope: 'openid email profile',
+        state: state,
+        nonce: nonce,
+        code_challenge: challenge,
+        code_challenge_method: 'S256',
+        prompt: 'select_account'
+      });
+      return sendRedirect(res, 'https://accounts.google.com/o/oauth2/v2/auth?' + params.toString(), {
+        'Set-Cookie': googleCookieLine(GOOGLE_STATE_COOKIE, state, 600, req)
+      });
+    }
+
+    if (req.method === 'GET' && pathname === '/auth/google/callback') {
+      if (!googleConfigured()) return sendRedirect(res, '/?auth_error=not_configured#login');
+      const callbackUrl = new URL(req.url, 'http://localhost');
+      const code = callbackUrl.searchParams.get('code') || '';
+      const state = callbackUrl.searchParams.get('state') || '';
+      const pending = GOOGLE_PENDING_STATES.get(state);
+      GOOGLE_PENDING_STATES.delete(state);
+      const browserState = getCookie(req, GOOGLE_STATE_COOKIE);
+      if (!code || !pending || pending.expires < Date.now() || !browserState || browserState !== state) {
+        return sendRedirect(res, '/?auth_error=invalid_state#login', {
+          'Set-Cookie': googleCookieLine(GOOGLE_STATE_COOKIE, '', 0, req)
+        });
+      }
+      const form = new URLSearchParams({
+        code: code,
+        client_id: GOOGLE_CLIENT_ID,
+        client_secret: GOOGLE_CLIENT_SECRET,
+        redirect_uri: GOOGLE_CALLBACK_URL,
+        grant_type: 'authorization_code',
+        code_verifier: pending.verifier
+      }).toString();
+      const tokenResponse = await googleHttpsRequest('https://oauth2.googleapis.com/token', 'POST', form, {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Content-Length': Buffer.byteLength(form)
+      });
+      if (tokenResponse.status !== 200 || !tokenResponse.data || !tokenResponse.data.id_token) throw new Error('Google token exchange failed');
+      const user = await verifyGoogleIdToken(tokenResponse.data.id_token, pending.nonce);
+      res.setHeader('Set-Cookie', [
+        googleCookieLine(GOOGLE_SESSION_COOKIE, makeGoogleSession(user), Math.floor(SESSION_MS / 1000), req),
+        googleCookieLine(GOOGLE_STATE_COOKIE, '', 0, req)
+      ]);
+      return sendRedirect(res, '/?auth=success#account');
+    }
+
+    if (req.method === 'GET' && pathname === '/auth/me') {
+      const user = getGoogleSession(req);
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Vary': 'Cookie' });
+      return res.end(JSON.stringify(user || { loggedIn: false }));
+    }
+
+    if (req.method === 'GET' && pathname === '/auth/logout') {
+      setGoogleSessionCookie(res, req, '', 0);
+      return sendRedirect(res, '/#login');
+    }
+
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end('Not found');
+  } catch (e) {
+    console.error('Google Login error:', e && e.message ? e.message : e);
+    sendRedirect(res, '/?auth_error=google_login_failed#login');
+  }
+}
+
 const LOCK_MS = 15 * 60 * 1000;
 const fails = new Map();
 let globalFails = { n: 0, first: Date.now() };
@@ -829,6 +1070,10 @@ function handle(req, res) {
   } catch (e) {
     res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end('400 Bad Request');
+  }
+
+  if (pathname.startsWith('/auth/')) {
+    return handleGoogleAuth(req, res, pathname);
   }
 
   if (pathname.startsWith('/api/')) {

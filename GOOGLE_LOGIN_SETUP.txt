@@ -1,0 +1,44 @@
+Google Login Setup (Bangla)
+===========================
+
+ফাইলগুলো কীভাবে ব্যবহার করবেন
+----------------------------
+1. ZIP থেকে server.js, FFX.html, account.js, package.json বের করুন।
+2. আপনার প্রজেক্টের একই নামের ফাইলগুলো দিয়ে প্রতিস্থাপন করুন।
+3. package.json-এ নতুন কোনো dependency লাগে না; আগের npm start কমান্ডই থাকবে।
+
+Google OAuth সেটআপ
+------------------
+1. Google Cloud Console-এ একটি Project তৈরি/নির্বাচন করুন।
+2. OAuth consent screen / Google Auth Platform-এর প্রয়োজনীয় তথ্য সম্পন্ন করুন।
+3. Credentials থেকে OAuth Client ID তৈরি করুন; Application type হবে Web application।
+4. Authorized redirect URI-তে নিচের ঠিকানাটি হুবহু যোগ করুন:
+   https://rakibtopupbd.bond/auth/google/callback
+   আপনার লাইভ ডোমেইন অন্য হলে, সেই ডোমেইনের /auth/google/callback ঠিকানাটি ব্যবহার করুন।
+5. আপনার hosting-এর Environment Variables-এ নিচের চারটি মান যোগ করুন:
+
+   GOOGLE_CLIENT_ID=আপনার Google OAuth Client ID
+   GOOGLE_CLIENT_SECRET=আপনার Google OAuth Client Secret
+   GOOGLE_CALLBACK_URL=https://rakibtopupbd.bond/auth/google/callback
+   GOOGLE_SESSION_SECRET=কমপক্ষে ৩২ অক্ষরের দীর্ঘ random secret
+
+6. Environment Variables সেভ করে সার্ভার Re-deploy/Restart করুন।
+
+গুরুত্বপূর্ণ নিরাপত্তা
+--------------------
+- GOOGLE_CLIENT_SECRET কখনো FFX.html, account.js, GitHub public repository বা চ্যাটে রাখবেন না।
+- GOOGLE_SESSION_SECRET কমপক্ষে ৩২ অক্ষরের random মান দিন এবং কারও সঙ্গে শেয়ার করবেন না।
+- Google Console-এর redirect URI এবং GOOGLE_CALLBACK_URL একদম একই হতে হবে।
+- সাইটটি HTTPS-এ চালাতে হবে।
+
+যা যুক্ত হয়েছে
+--------------
+- Continue with Google বাটন /auth/google-এ যায়।
+- সার্ভার OAuth state ও PKCE যাচাই করে এবং Google-এর ID token-এর signature/issuer/audience/expiry/nonce/email যাচাই করে।
+- লগইনের পরে HttpOnly session cookie তৈরি হয়।
+- /auth/me থেকে লগইন করা ব্যবহারকারীর নাম, ইমেইল ও ছবি আসে; Profile ও account menu-তে দেখায়।
+- Logout /auth/logout দিয়ে session cookie মুছে দেয়।
+
+সীমাবদ্ধতা
+----------
+এই পরিবর্তন Google পরিচয় দিয়ে Login করায়। Website-এর Wallet Balance, Orders, Codes বা Support PIN-এর জন্য আলাদা user database/API এই source files-এ ছিল না; সেগুলো তৈরি করা হয়নি এবং এখনো 0/ফাঁকা দেখাবে।
