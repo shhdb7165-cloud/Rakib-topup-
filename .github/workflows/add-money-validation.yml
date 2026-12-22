@@ -1,0 +1,31 @@
+name: Validate Add Money workflow
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/add-money-admin-review]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --ignore-scripts
+      - run: node --check server.js
+      - name: Check inline JavaScript syntax
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const vm = require('vm');
+          for (const file of ['FFX.html', 'admin.html']) {
+            const html = fs.readFileSync(file, 'utf8');
+            const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
+            for (let i = 0; i < scripts.length; i++) {
+              const code = scripts[i][1].trim();
+              if (!code) continue;
+              new vm.Script(code, { filename: file + ':script-' + (i + 1) });
+            }
+          }
+          NODE

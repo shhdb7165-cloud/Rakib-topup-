@@ -368,7 +368,8 @@ async function enter(){
 }
 
 var SECTIONS=[
-  {id:'site',title:'Site Editor',icon:'edit',render:renderSite}
+  {id:'site',title:'Site Editor',icon:'edit',render:renderSite},
+  {id:'payments',title:'Add Money Requests',icon:'wallet',render:renderPayments}
 ];
 
 function openMenu(){
@@ -513,6 +514,36 @@ function svgi(id,fill){return '<svg class="'+(fill?'s-f':'s-i')+'"><use href="#'
 function pen(label,id,inset){return '<button type="button" class="pen'+(inset?' in':'')+'" data-edit="'+id+'" aria-label="'+esc(label)+'">'+icon('pen')+'</button>'}
 function tv(id){var t=state.cfg.texts.filter(function(x){return x.id===id})[0];return t?t.value:''}
 function prodOf(key){return state.cfg.products.filter(function(x){return x.key===key})[0]}
+
+
+function renderPayments(root){
+  var wrap=document.createElement('div');wrap.className='site';root.appendChild(wrap);
+  wrap.innerHTML='<div class="sc"><div class="sc-h"><b>Add Money Requests & Wallet</b><button type="button" class="btn sm" id="payRefresh">Refresh</button></div><div class="sc-b" id="payList">Loading…</div></div>';
+  var list=$('#payList',wrap);
+  async function load(){
+    list.textContent='Loading…';
+    try{
+      var data=await api('/api/admin/payments'),rows=data.requests||[];
+      if(!rows.length){list.textContent='কোনো Add Money অনুরোধ নেই।';return;}
+      list.innerHTML=rows.map(function(x){
+        var method=x.payment_method==='bkash'?'bKash':'Nagad',status=x.status==='pending'?'Pending':(x.status==='approved'?'Approved':'Rejected');
+        var credited=!!x.credited_at;
+        return '<div style="padding:14px 0;border-bottom:1px solid #e5e7eb"><b>#'+esc(x.id)+' · ৳'+esc(x.amount)+' · '+method+'</b><div style="font-size:13px;margin:5px 0;color:#64748b">'+esc(x.user_name||'Customer')+' · '+esc(x.user_email)+'</div><div style="font-size:13px;margin:5px 0">Transaction ID: <b>'+esc(x.transaction_id)+'</b></div><div style="font-size:13px;margin:5px 0">Status: <b>'+status+'</b></div><div style="font-size:13px;margin:5px 0">Wallet: <b>'+(credited?'Balance added':'Not credited')+'</b></div>'+(x.status==='pending'?'<div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="btn sm" data-id="'+esc(x.id)+'" data-status="approved">Approve</button><button type="button" class="btn danger sm" data-id="'+esc(x.id)+'" data-status="rejected">Reject</button></div>':(x.status==='approved'&&!credited?'<div style="margin-top:10px"><button type="button" class="btn sm" data-credit="'+esc(x.id)+'">Add Balance ৳'+esc(x.amount)+'</button></div>':''))+'</div>';
+      }).join('');
+      list.querySelectorAll('button[data-id]').forEach(function(b){b.onclick=async function(){
+        var id=b.getAttribute('data-id'),status=b.getAttribute('data-status');
+        if(!confirm(status==='approved'?'লেনদেনটি নিজে যাচাই করে নিশ্চিত হয়েছেন?':'এই অনুরোধটি বাতিল করবেন?'))return;
+        b.disabled=true;try{await api('/api/admin/payments/'+encodeURIComponent(id)+'/status',{status:status});toast('Status updated','ok');await load();}catch(e){toast(e.message,'bad');b.disabled=false;}
+      };});
+      list.querySelectorAll('button[data-credit]').forEach(function(b){b.onclick=async function(){
+        var id=b.getAttribute('data-credit');
+        if(!confirm('এই অনুমোদিত অনুরোধের ৳'+rows.filter(function(x){return String(x.id)===String(id)})[0].amount+' কাস্টমারের Wallet-এ যোগ করবেন?'))return;
+        b.disabled=true;try{await api('/api/admin/payments/'+encodeURIComponent(id)+'/credit',{});toast('Wallet balance added','ok');await load();}catch(e){toast(e.message,'bad');b.disabled=false;}
+      };});
+    }catch(e){list.textContent=e.message;}
+  }
+  $('#payRefresh',wrap).onclick=load;load();
+}
 
 function renderSite(root){
   var box=document.createElement('div');box.className='site';root.appendChild(box);
