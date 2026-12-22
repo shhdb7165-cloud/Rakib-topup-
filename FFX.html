@@ -2431,6 +2431,7 @@ setInterval(fetchFreshAccountConfig, 15000);
   var LOGIN_URL='#login';
 
   var BALANCE=0;          // ইউজারের ওয়ালেট ব্যালেন্স (ব্যাকএন্ড থেকে বসান)
+  window.addEventListener('ffx-wallet-balance',function(e){ BALANCE=Number(e.detail && e.detail.balance || 0); upd(); });
   var HOWTO_URL='#';      // "কিভাবে অর্ডার করবেন?" ভিডিও/গাইডের লিংক
 
   var sel={name:'',price:0,pay:'Wallet Pay'};
@@ -2515,6 +2516,7 @@ setInterval(fetchFreshAccountConfig, 15000);
   var LOGIN_URL='#login';
 
   var BALANCE=0;          // ইউজারের ওয়ালেট ব্যালেন্স (ব্যাকএন্ড থেকে বসান)
+  window.addEventListener('ffx-wallet-balance',function(e){ BALANCE=Number(e.detail && e.detail.balance || 0); upd(); });
   var HOWTO_URL='#';      // "কিভাবে অর্ডার করবেন?" ভিডিও/গাইডের লিংক
 
   var sel={name:'',price:0,pay:'Wallet Pay'};
@@ -2599,6 +2601,7 @@ setInterval(fetchFreshAccountConfig, 15000);
   var LOGIN_URL='#login';
 
   var BALANCE=0;          // ইউজারের ওয়ালেট ব্যালেন্স (ব্যাকএন্ড থেকে বসান)
+  window.addEventListener('ffx-wallet-balance',function(e){ BALANCE=Number(e.detail && e.detail.balance || 0); upd(); });
   var HOWTO_URL='#';      // "কিভাবে অর্ডার করবেন?" ভিডিও/গাইডের লিংক
 
   var sel={name:'',price:0,pay:'Wallet Pay'};
@@ -2683,6 +2686,7 @@ setInterval(fetchFreshAccountConfig, 15000);
   var LOGIN_URL='#login';
 
   var BALANCE=0;          // ইউজারের ওয়ালেট ব্যালেন্স (ব্যাকএন্ড থেকে বসান)
+  window.addEventListener('ffx-wallet-balance',function(e){ BALANCE=Number(e.detail && e.detail.balance || 0); upd(); });
   var HOWTO_URL='#';      // "কিভাবে অর্ডার করবেন?" ভিডিও/গাইডের লিংক
 
   var sel={name:'',price:0,pay:'Wallet Pay'};
@@ -2767,6 +2771,7 @@ setInterval(fetchFreshAccountConfig, 15000);
   var LOGIN_URL='#login';
 
   var BALANCE=0;          // ইউজারের ওয়ালেট ব্যালেন্স (ব্যাকএন্ড থেকে বসান)
+  window.addEventListener('ffx-wallet-balance',function(e){ BALANCE=Number(e.detail && e.detail.balance || 0); upd(); });
   var HOWTO_URL='#';      // "কিভাবে অর্ডার করবেন?" ভিডিও/গাইডের লিংক
 
   var sel={name:'',price:0,pay:'Wallet Pay'};
@@ -3002,6 +3007,7 @@ setInterval(fetchFreshAccountConfig, 15000);
       .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.error||'Wallet load failed'); return d; }); })
       .then(function(w){
         var bal = Number(w.balance || 0);
+        window.dispatchEvent(new CustomEvent('ffx-wallet-balance',{detail:{balance:bal}}));
         $('acBal').textContent = bal.toLocaleString('en-US');
         var top = document.querySelector('.wallet');
         if(top) top.textContent = bal.toLocaleString('en-US') + '৳';
