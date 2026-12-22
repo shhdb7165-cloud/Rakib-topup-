@@ -21,6 +21,7 @@ function ensurePaymentDb() {
     await paymentPool.query("CREATE TABLE IF NOT EXISTS product_orders (id BIGSERIAL PRIMARY KEY, user_sub TEXT NOT NULL, user_name VARCHAR(120) NOT NULL DEFAULT '', user_email VARCHAR(254) NOT NULL DEFAULT '', product_key VARCHAR(20) NOT NULL, package_name VARCHAR(120) NOT NULL, player_id VARCHAR(40) NOT NULL, amount INTEGER NOT NULL CHECK (amount > 0), status VARCHAR(12) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','completed','rejected')), request_key VARCHAR(100) NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), UNIQUE(user_sub,request_key))");
     await paymentPool.query("CREATE UNIQUE INDEX IF NOT EXISTS wallet_transactions_product_order_once ON wallet_transactions (source, reference_id) WHERE source IN ('product_order','product_refund')");
     await paymentPool.query("ALTER TABLE product_orders ADD COLUMN IF NOT EXISTS delivery_note VARCHAR(200) NOT NULL DEFAULT ''");
+    await paymentPool.query("UPDATE product_orders SET status = 'pending', updated_at = NOW() WHERE status = 'completed' AND COALESCE(BTRIM(delivery_note), '') = ''");
 
   })().catch(function(e){paymentDbReady=null;throw e;});
   return paymentDbReady;
