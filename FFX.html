@@ -2415,8 +2415,12 @@ setInterval(fetchFreshAccountConfig, 15000);
     var uid=document.getElementById('uid').value.trim();
     if(!sel.name){toast('আগে একটি রিচার্জ প্যাকেজ সিলেক্ট করুন');return;}
     if(uid.length<6){toast('সঠিক প্লেয়ার আইডি দিন');document.getElementById('uid').focus();return;}
-    // TODO: অর্ডার সাবমিট লজিক এখানে বসান
-    toast('অর্ডার সাবমিট হচ্ছে... ('+sel.name+', '+sel.price+' টাকা, '+sel.pay+')');
+    var orderBtn=buy; orderBtn.disabled=true;
+    fetch('/api/orders',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({productKey:'ff',packageName:sel.name,playerId:uid,requestKey:Date.now()+'-'+Math.random().toString(36).slice(2)})})
+      .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'অর্ডার করা যায়নি');return d;});})
+      .then(function(d){toast('অর্ডার #'+d.order.id+' জমা হয়েছে। ডেলিভারির জন্য অপেক্ষা করুন।');if(typeof window.refreshWalletBalance==='function')window.refreshWalletBalance();})
+      .catch(function(err){toast(err.message||'অর্ডার জমা হয়নি');})
+      .finally(function(){orderBtn.disabled=false;});
   });
   upd();
 })();
@@ -2501,8 +2505,12 @@ setInterval(fetchFreshAccountConfig, 15000);
     var uid=inp.value.trim();
     if(!sel.name){toast('আগে একটি রিচার্জ প্যাকেজ সিলেক্ট করুন');return;}
     if(uid.length<6){toast('সঠিক প্লেয়ার আইডি দিন');inp.focus();return;}
-    // TODO: অর্ডার সাবমিট লজিক এখানে বসান
-    toast('অর্ডার সাবমিট হচ্ছে... ('+sel.name+', '+sel.price+' টাকা, '+sel.pay+')');
+    var orderBtn=buy; orderBtn.disabled=true;
+    fetch('/api/orders',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({productKey:'uid',packageName:sel.name,playerId:uid,requestKey:Date.now()+'-'+Math.random().toString(36).slice(2)})})
+      .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'অর্ডার করা যায়নি');return d;});})
+      .then(function(d){toast('অর্ডার #'+d.order.id+' জমা হয়েছে। ডেলিভারির জন্য অপেক্ষা করুন।');if(typeof window.refreshWalletBalance==='function')window.refreshWalletBalance();})
+      .catch(function(err){toast(err.message||'অর্ডার জমা হয়নি');})
+      .finally(function(){orderBtn.disabled=false;});
   });
   upd();
 })();
@@ -2586,8 +2594,12 @@ setInterval(fetchFreshAccountConfig, 15000);
     var uid=inp.value.trim();
     if(!sel.name){toast('আগে একটি রিচার্জ প্যাকেজ সিলেক্ট করুন');return;}
     if(uid.length<6){toast('সঠিক প্লেয়ার আইডি দিন');inp.focus();return;}
-    // TODO: অর্ডার সাবমিট লজিক এখানে বসান
-    toast('অর্ডার সাবমিট হচ্ছে... ('+sel.name+', '+sel.price+' টাকা, '+sel.pay+')');
+    var orderBtn=buy; orderBtn.disabled=true;
+    fetch('/api/orders',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({productKey:'wm',packageName:sel.name,playerId:uid,requestKey:Date.now()+'-'+Math.random().toString(36).slice(2)})})
+      .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'অর্ডার করা যায়নি');return d;});})
+      .then(function(d){toast('অর্ডার #'+d.order.id+' জমা হয়েছে। ডেলিভারির জন্য অপেক্ষা করুন।');if(typeof window.refreshWalletBalance==='function')window.refreshWalletBalance();})
+      .catch(function(err){toast(err.message||'অর্ডার জমা হয়নি');})
+      .finally(function(){orderBtn.disabled=false;});
   });
   upd();
 })();
@@ -2671,8 +2683,12 @@ setInterval(fetchFreshAccountConfig, 15000);
     var uid=inp.value.trim();
     if(!sel.name){toast('আগে একটি রিচার্জ প্যাকেজ সিলেক্ট করুন');return;}
     if(uid.length<6){toast('সঠিক প্লেয়ার আইডি দিন');inp.focus();return;}
-    // TODO: অর্ডার সাবমিট লজিক এখানে বসান
-    toast('অর্ডার সাবমিট হচ্ছে... ('+sel.name+', '+sel.price+' টাকা, '+sel.pay+')');
+    var orderBtn=buy; orderBtn.disabled=true;
+    fetch('/api/orders',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({productKey:'wl',packageName:sel.name,playerId:uid,requestKey:Date.now()+'-'+Math.random().toString(36).slice(2)})})
+      .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'অর্ডার করা যায়নি');return d;});})
+      .then(function(d){toast('অর্ডার #'+d.order.id+' জমা হয়েছে। ডেলিভারির জন্য অপেক্ষা করুন।');if(typeof window.refreshWalletBalance==='function')window.refreshWalletBalance();})
+      .catch(function(err){toast(err.message||'অর্ডার জমা হয়নি');})
+      .finally(function(){orderBtn.disabled=false;});
   });
   upd();
 })();
@@ -2756,8 +2772,12 @@ setInterval(fetchFreshAccountConfig, 15000);
     var uid=inp.value.trim();
     if(!sel.name){toast('আগে একটি রিচার্জ প্যাকেজ সিলেক্ট করুন');return;}
     if(uid.length<6){toast('সঠিক প্লেয়ার আইডি দিন');inp.focus();return;}
-    // TODO: অর্ডার সাবমিট লজিক এখানে বসান
-    toast('অর্ডার সাবমিট হচ্ছে... ('+sel.name+', '+sel.price+' টাকা, '+sel.pay+')');
+    var orderBtn=buy; orderBtn.disabled=true;
+    fetch('/api/orders',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({productKey:'lu',packageName:sel.name,playerId:uid,requestKey:Date.now()+'-'+Math.random().toString(36).slice(2)})})
+      .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'অর্ডার করা যায়নি');return d;});})
+      .then(function(d){toast('অর্ডার #'+d.order.id+' জমা হয়েছে। ডেলিভারির জন্য অপেক্ষা করুন।');if(typeof window.refreshWalletBalance==='function')window.refreshWalletBalance();})
+      .catch(function(err){toast(err.message||'অর্ডার জমা হয়নি');})
+      .finally(function(){orderBtn.disabled=false;});
   });
   upd();
 })();
@@ -2841,8 +2861,12 @@ setInterval(fetchFreshAccountConfig, 15000);
     var uid=inp.value.trim();
     if(!sel.name){toast('আগে একটি রিচার্জ প্যাকেজ সিলেক্ট করুন');return;}
     if(uid.length<6){toast('সঠিক প্লেয়ার আইডি দিন');inp.focus();return;}
-    // TODO: অর্ডার সাবমিট লজিক এখানে বসান
-    toast('অর্ডার সাবমিট হচ্ছে... ('+sel.name+', '+sel.price+' টাকা, '+sel.pay+')');
+    var orderBtn=buy; orderBtn.disabled=true;
+    fetch('/api/orders',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({productKey:'in',packageName:sel.name,playerId:uid,requestKey:Date.now()+'-'+Math.random().toString(36).slice(2)})})
+      .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'অর্ডার করা যায়নি');return d;});})
+      .then(function(d){toast('অর্ডার #'+d.order.id+' জমা হয়েছে। ডেলিভারির জন্য অপেক্ষা করুন।');if(typeof window.refreshWalletBalance==='function')window.refreshWalletBalance();})
+      .catch(function(err){toast(err.message||'অর্ডার জমা হয়নি');})
+      .finally(function(){orderBtn.disabled=false;});
   });
   upd();
 })();
@@ -2898,7 +2922,20 @@ setInterval(fetchFreshAccountConfig, 15000);
       list.appendChild(c);
     });
   };
-  window.renderOrders([]); // এখন ফাঁকা
+  function loadMyOrders(){
+    fetch('/api/orders/mine',{credentials:'same-origin',cache:'no-store'})
+      .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'অর্ডার লোড হয়নি');return d;});})
+      .then(function(d){
+        window.renderOrders((d.orders||[]).map(function(o){
+          var date=new Date(o.created_at).toLocaleString('en-GB');
+          var updated=new Date(o.updated_at).toLocaleString('en-GB');
+          return {id:o.id,status:o.status==='pending'?'Pending':(o.status==='completed'?'Completed':'Refunded'),date:date,updated:updated,package:o.package_name,price:o.amount,playerId:o.player_id};
+        }));
+      }).catch(function(e){console.warn('Orders load:',e.message);});
+  }
+  window.addEventListener('hashchange',function(){if(location.hash==='#my-orders')loadMyOrders();});
+  if(location.hash==='#my-orders')loadMyOrders();
+  window.renderOrders([]);
 
   function closePanel(){
     panel.classList.remove('show'); panel.setAttribute('aria-hidden','true'); document.body.style.overflow='';
