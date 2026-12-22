@@ -2992,6 +2992,32 @@ setInterval(fetchFreshAccountConfig, 15000);
     }
   };
   window.setProfile({});
+  // Load the signed-in user's real wallet balance from the server.
+  var baseSetProfile = window.setProfile;
+  var walletRefreshBusy = false;
+  window.refreshWalletBalance = function(){
+    if(walletRefreshBusy) return;
+    walletRefreshBusy = true;
+    fetch('/api/wallet/me',{credentials:'same-origin',cache:'no-store'})
+      .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.error||'Wallet load failed'); return d; }); })
+      .then(function(w){
+        var bal = Number(w.balance || 0);
+        $('acBal').textContent = bal.toLocaleString('en-US');
+        var top = document.querySelector('.wallet');
+        if(top) top.textContent = bal.toLocaleString('en-US') + '৳';
+        var am = $('amBal'); if(am) am.textContent = bal.toLocaleString('en-US');
+      })
+      .catch(function(e){ toast(e.message || 'ব্যালেন্স লোড করা যায়নি'); })
+      .finally(function(){
+        walletRefreshBusy = false;
+        var rf = $('acRf'); if(rf) rf.classList.remove('spin');
+      });
+  };
+  window.setProfile = function(p){
+    baseSetProfile(p);
+    if(p && p.loggedIn) window.refreshWalletBalance();
+  };
+  window.onRefreshBalance = window.refreshWalletBalance;
 
   $('acRf').onclick=function(){
     var b=this; b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin');
