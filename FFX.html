@@ -3392,6 +3392,11 @@ function showPaymentCopyToast(){
     fetch('/api/payments/mine',{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'তালিকা পাওয়া যায়নি');return j;});}).then(function(j){
       if(!j.requests||!j.requests.length){box.textContent='এখনো কোনো অনুরোধ জমা হয়নি।';return;}
       box.innerHTML='<b>তোমার সাম্প্রতিক অনুরোধ</b><div style="margin-top:6px">'+j.requests.map(function(x){var st=x.status==='pending'?'অপেক্ষমাণ':(x.status==='approved'?'অনুমোদিত':'বাতিল');return '<div style="padding:7px 0;border-top:1px solid #eee">৳'+x.amount+' · '+(x.payment_method==='bkash'?'bKash':'Nagad')+' · '+st+'</div>';}).join('')+'</div>';
+      fetch('/api/wallet/me',{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json().then(function(w){if(!r.ok)throw new Error(w.error||'Wallet unavailable');return w;});}).then(function(w){
+        $('amBal').textContent=Number(w.balance||0).toLocaleString('en-US');
+        var hist=(w.transactions||[]).map(function(t){var sign=t.type==='credit'?'+':'−';return '<div style="padding:7px 0;border-top:1px solid #eee">'+sign+'৳'+t.amount+' · '+(t.type==='credit'?'জমা':'খরচ')+' · '+new Date(t.created_at).toLocaleString('bn-BD')+'</div>';}).join('');
+        box.innerHTML+='<div style="margin-top:12px"><b>Wallet Transaction History</b><div style="margin-top:6px">'+(hist||'এখনো কোনো Wallet transaction নেই।')+'</div></div>';
+      }).catch(function(){});
     }).catch(function(){box.textContent='অনুরোধের তালিকা এখন পাওয়া যাচ্ছে না।';});
   }
   window.addEventListener('ffx-auth-change',loadMyRequests);
