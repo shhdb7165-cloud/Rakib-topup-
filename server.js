@@ -4,6 +4,15 @@ const path = require('path');
 const crypto = require('crypto');
 const zlib = require('zlib');
 const https = require('https');
+const { Pool } = require('pg');
+const DATABASE_URL = process.env.DATABASE_URL || '';
+let paymentPool = null, paymentDbReady = null;
+function ensurePaymentDb() {
+  if (!DATABASE_URL) throw new Error('DATABASE_URL সেট করা নেই');
+  if (!paymentPool) paymentPool = new Pool({ connectionString: DATABASE_URL, ssl: { rejectUnauthorized: false }, max: 5, idleTimeoutMillis: 30000, connectionTimeoutMillis: 10000 });
+  if (!paymentDbReady) paymentDbReady = paymentPool.query("CREATE TABLE IF NOT EXISTS add_money_requests (id BIGSERIAL PRIMARY KEY, user_sub TEXT NOT NULL, user_name VARCHAR(120) NOT NULL DEFAULT '', user_email VARCHAR(254) NOT NULL, payment_method VARCHAR(10) NOT NULL CHECK (payment_method IN ('bkash','nagad')), amount INTEGER NOT NULL CHECK (amount BETWEEN 10 AND 100000), transaction_id VARCHAR(64) NOT NULL, status VARCHAR(10) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')), created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())").then(function(){return paymentPool.query('CREATE UNIQUE INDEX IF NOT EXISTS add_money_requests_txid_unique ON add_money_requests (LOWER(transaction_id))');}).catch(function(e){paymentDbReady=null;throw e;});
+  return paymentDbReady;
+}
 
 const GH_TOKEN = process.env['FFX-G'] || process.env.FFX_G || '';
 const GH_REPO = (process.env['FFX-REPO'] || process.env.FFX_REPO || process.env.RENDER_GIT_REPO_SLUG || '').trim();
@@ -903,8 +912,39 @@ async function handleApi(req, res, pathname) {
       return sendJson(res, 401, { error: 'পাসওয়ার্ড ঠিক নেই' });
     }
 
+    if (req.method === 'POST' && pathname === '/api/payments/request') {
+      const user = getGoogleSession(req);
+      if (!user) return sendJson(res, 401, { error: 'টাকা যোগের অনুরোধ করতে Google দিয়ে লগইন করুন' });
+      const body = await readJson(req, 4096), amount = Number(body.amount), method = String(body.method || '').toLowerCase(), txid = String(body.transactionId || '').trim();
+      if (!Number.isInteger(amount) || amount < 10 || amount > 100000) return sendJson(res, 400, { error: '১০ থেকে ১,০০,০০০ টাকার মধ্যে পরিমাণ দিন' });
+      if (method !== 'bkash' && method !== 'nagad') return sendJson(res, 400, { error: 'bKash অথবা Nagad নির্বাচন করুন' });
+      if (!/^[A-Za-z0-9-]{5,64}$/.test(txid)) return sendJson(res, 400, { error: 'সঠিক Transaction ID দিন (৫-৬৪ অক্ষর)' });
+      try {
+        await ensurePaymentDb();
+        const result = await paymentPool.query('INSERT INTO add_money_requests (user_sub,user_name,user_email,payment_method,amount,transaction_id) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id,status,created_at', [user.sub,user.name||'',user.email,method,amount,txid]);
+        return sendJson(res, 201, { request: result.rows[0], message: 'অনুরোধ জমা হয়েছে। যাচাই না হওয়া পর্যন্ত ব্যালেন্স যোগ হবে না।' });
+      } catch(e) { if(e&&e.code==='23505')return sendJson(res,409,{error:'এই Transaction ID দিয়ে আগে অনুরোধ জমা হয়েছে'}); console.error('Payment request error:',e.message); return sendJson(res,503,{error:'ডাটাবেসে অনুরোধ জমা হয়নি। কিছুক্ষণ পরে আবার চেষ্টা করুন।'}); }
+    }
+    if (req.method === 'GET' && pathname === '/api/payments/mine') {
+      const user=getGoogleSession(req); if(!user)return sendJson(res,401,{error:'লগইন করুন'});
+      try { await ensurePaymentDb(); const result=await paymentPool.query('SELECT id,payment_method,amount,transaction_id,status,created_at FROM add_money_requests WHERE user_sub=$1 ORDER BY created_at DESC LIMIT 20',[user.sub]); return sendJson(res,200,{requests:result.rows}); }
+      catch(e){console.error('Payment history error:',e.message);return sendJson(res,503,{error:'অনুরোধের তালিকা এখন পাওয়া যাচ্ছে না'});}
+    }
+
     if (!pathname.startsWith('/api/admin/')) return sendJson(res, 404, { error: 'Not found' });
     if (!isAuthed(req)) return sendJson(res, 401, { error: 'লগইন করুন' });
+
+    if (req.method === 'GET' && pathname === '/api/admin/payments') {
+      try { await ensurePaymentDb(); const result=await paymentPool.query("SELECT id,user_name,user_email,payment_method,amount,transaction_id,status,created_at FROM add_money_requests ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END,created_at DESC LIMIT 200"); return sendJson(res,200,{requests:result.rows}); }
+      catch(e){console.error('Admin payment list error:',e.message);return sendJson(res,503,{error:'ডাটাবেসে অনুরোধের তালিকা পাওয়া যাচ্ছে না'});}
+    }
+    const paymentStatusMatch=pathname.match(/^\/api\/admin\/payments\/(\d+)\/status$/);
+    if(req.method==='POST'&&paymentStatusMatch){
+      const body=await readJson(req,4096),status=String(body.status||'').toLowerCase();
+      if(status!=='approved'&&status!=='rejected')return sendJson(res,400,{error:'সঠিক সিদ্ধান্ত নির্বাচন করুন'});
+      try{await ensurePaymentDb();const result=await paymentPool.query("UPDATE add_money_requests SET status=$1,updated_at=NOW() WHERE id=$2 AND status='pending' RETURNING id,status",[status,Number(paymentStatusMatch[1])]);if(!result.rowCount)return sendJson(res,409,{error:'অনুরোধটি পাওয়া যায়নি অথবা আগেই সিদ্ধান্ত হয়েছে'});return sendJson(res,200,{request:result.rows[0]});}
+      catch(e){console.error('Payment status update error:',e.message);return sendJson(res,503,{error:'স্ট্যাটাস আপডেট করা যায়নি'});}
+    }
 
     if (req.method === 'GET' && pathname === '/api/admin/config') {
       return sendJson(res, 200, currentView());
