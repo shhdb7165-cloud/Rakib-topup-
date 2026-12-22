@@ -3498,5 +3498,27 @@ function showPaymentCopyToast(){
 })();
 </script>
 
+<script>
+/* Ensure a valid package is selected when a product page opens.
+   This prevents the displayed required amount from remaining at 0. */
+(function () {
+  function selectDefaultPackage() {
+    var visibleGrid = document.querySelector('main.wrap:not([hidden]) .pk-grid');
+    if (!visibleGrid || visibleGrid.querySelector('.pk.on')) return;
+    var firstPackage = visibleGrid.querySelector('.pk');
+    if (firstPackage) firstPackage.click();
+  }
+  window.addEventListener('hashchange', function () {
+    window.setTimeout(selectDefaultPackage, 0);
+  });
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () {
+      window.setTimeout(selectDefaultPackage, 0);
+    });
+  } else {
+    window.setTimeout(selectDefaultPackage, 0);
+  }
+})();
+</script>
 </body>
 </html>
