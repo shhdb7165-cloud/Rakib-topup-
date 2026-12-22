@@ -976,7 +976,7 @@ async function handleApi(req, res, pathname) {
         await client.query('COMMIT');
         return sendJson(res,200,{credited:true,requestId:id,amount:reqRow.amount});
       }catch(e){try{await client.query('ROLLBACK')}catch(_){};console.error('Wallet credit error:',e.message);return sendJson(res,503,{error:e.code==='23505'?'এই অনুরোধের টাকা আগেই যোগ হয়েছে':'Wallet-এ টাকা যোগ করা যায়নি'});}
-      finally{client.release();}
+      finally{if(client)client.release();}
     }
 
     if (req.method === 'GET' && pathname === '/api/admin/config') {
