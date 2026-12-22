@@ -958,7 +958,7 @@ async function handleApi(req, res, pathname) {
       catch(e){console.error('Payment status update error:',e.message);return sendJson(res,503,{error:'স্ট্যাটাস আপডেট করা যায়নি'});}
     }
 
-    const paymentCreditMatch=pathname.match(/^\\/api\\/admin\\/payments\\/(\\d+)\\/credit$/);
+    const paymentCreditMatch=pathname.match(/^\/api\/admin\/payments\/(\d+)\/credit$/);
     if(req.method==='POST'&&paymentCreditMatch){
       const id=Number(paymentCreditMatch[1]);let client=null;
       try{
