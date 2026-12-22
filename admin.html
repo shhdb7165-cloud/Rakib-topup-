@@ -369,7 +369,8 @@ async function enter(){
 
 var SECTIONS=[
   {id:'site',title:'Site Editor',icon:'edit',render:renderSite},
-  {id:'payments',title:'Add Money Requests',icon:'wallet',render:renderPayments}
+  {id:'payments',title:'Add Money Requests',icon:'wallet',render:renderPayments},
+  {id:'orders',title:'Product Orders',icon:'bag',render:renderProductOrders}
 ];
 
 function openMenu(){
@@ -515,6 +516,34 @@ function pen(label,id,inset){return '<button type="button" class="pen'+(inset?' 
 function tv(id){var t=state.cfg.texts.filter(function(x){return x.id===id})[0];return t?t.value:''}
 function prodOf(key){return state.cfg.products.filter(function(x){return x.key===key})[0]}
 
+
+function renderProductOrders(root){
+  var wrap=document.createElement('div');wrap.className='site';root.appendChild(wrap);
+  wrap.innerHTML='<div class="sc"><div class="sc-h"><b>Product Orders / ডেলিভারি</b><button type="button" class="btn sm" id="orderRefresh">Refresh</button></div><div class="sc-b" id="productOrderList">Loading…</div></div>';
+  var list=$('#productOrderList',wrap);
+  async function load(){
+    list.textContent='Loading…';
+    try{
+      var data=await api('/api/admin/orders'),rows=data.orders||[];
+      if(!rows.length){list.textContent='এখনো কোনো প্রোডাক্ট অর্ডার নেই।';return;}
+      list.innerHTML=rows.map(function(x){
+        var status=x.status==='pending'?'Pending':(x.status==='completed'?'Completed':'Rejected · Refunded');
+        return '<div style="padding:14px 0;border-bottom:1px solid #e5e7eb"><b>#'+esc(x.id)+' · '+esc(x.package_name)+' · ৳'+esc(x.amount)+'</b><div style="font-size:13px;margin:5px 0;color:#64748b">'+esc(x.user_name||'Customer')+' · '+esc(x.user_email)+'</div><div style="font-size:13px;margin:5px 0">Product: <b>'+esc(x.product_key)+'</b> · Player ID: <b>'+esc(x.player_id)+'</b></div><div style="font-size:13px;margin:5px 0">Status: <b>'+status+'</b></div>'+(x.status==='pending'?'<div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="btn sm" data-order-done="'+esc(x.id)+'">Mark delivered</button><button type="button" class="btn danger sm" data-order-reject="'+esc(x.id)+'">Reject & refund</button></div>':'')+'</div>';
+      }).join('');
+      list.querySelectorAll('[data-order-done]').forEach(function(b){b.onclick=async function(){
+        var id=b.getAttribute('data-order-done');
+        if(!confirm('প্রোডাক্টটি Player ID-তে সত্যিই ডেলিভারি হয়েছে নিশ্চিত? তারপর Completed হবে।'))return;
+        b.disabled=true;try{await api('/api/admin/orders/'+encodeURIComponent(id)+'/status',{status:'completed'});toast('Order marked delivered','ok');await load();}catch(e){toast(e.message,'bad');b.disabled=false;}
+      };});
+      list.querySelectorAll('[data-order-reject]').forEach(function(b){b.onclick=async function(){
+        var id=b.getAttribute('data-order-reject');
+        if(!confirm('এই অর্ডার Reject করলে কাস্টমারের ওয়ালেটে টাকা ফেরত যাবে। নিশ্চিত?'))return;
+        b.disabled=true;try{await api('/api/admin/orders/'+encodeURIComponent(id)+'/status',{status:'rejected'});toast('Order rejected and refunded','ok');await load();}catch(e){toast(e.message,'bad');b.disabled=false;}
+      };});
+    }catch(e){list.textContent=e.message;}
+  }
+  $('#orderRefresh',wrap).onclick=load;load();
+}
 
 function renderPayments(root){
   var wrap=document.createElement('div');wrap.className='site';root.appendChild(wrap);
