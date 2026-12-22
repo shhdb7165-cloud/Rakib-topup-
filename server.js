@@ -1,3 +1,9 @@
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const zlib = require('zlib');
+const https = require('https');
 const { Pool } = require('pg');
 const DATABASE_URL = process.env.DATABASE_URL || '';
 let paymentPool = null, paymentDbReady = null;
