@@ -936,6 +936,7 @@ async function handleApi(req, res, pathname) {
       } catch(e){console.error('Wallet load error:',e.message);return sendJson(res,503,{error:'Wallet তথ্য পাওয়া যাচ্ছে না'});}
     }
     if (req.method === 'POST' && pathname === '/api/orders') {
+      return sendJson(res,503,{error:'Free Fire Top-up সাময়িকভাবে বন্ধ। বৈধ supplier ও delivery API যুক্ত হলে আবার চালু হবে।'});
       const user=getGoogleSession(req); if(!user)return sendJson(res,401,{error:'অর্ডার করতে Google দিয়ে লগইন করুন'});
       const body=await readJson(req,8192);
       const key=String(body.productKey||''), packageName=String(body.packageName||'').trim(), playerId=String(body.playerId||'').trim(), requestKey=String(body.requestKey||'').trim();
