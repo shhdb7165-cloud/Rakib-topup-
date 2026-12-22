@@ -960,9 +960,10 @@ async function handleApi(req, res, pathname) {
 
     const paymentCreditMatch=pathname.match(/^\\/api\\/admin\\/payments\\/(\\d+)\\/credit$/);
     if(req.method==='POST'&&paymentCreditMatch){
-      const id=Number(paymentCreditMatch[1]),client=await paymentPool.connect();
+      const id=Number(paymentCreditMatch[1]);let client=null;
       try{
         await ensurePaymentDb();
+        client=await paymentPool.connect();
         await client.query('BEGIN');
         const locked=await client.query("SELECT id,user_sub,user_name,user_email,amount,status,credited_at FROM add_money_requests WHERE id=$1 FOR UPDATE",[id]);
         if(!locked.rowCount){await client.query('ROLLBACK');return sendJson(res,404,{error:'অনুরোধটি পাওয়া যায়নি'});}
