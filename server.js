@@ -993,7 +993,7 @@ async function handleApi(req, res, pathname) {
       try{await ensurePaymentDb();const result=await paymentPool.query("SELECT id,user_name,user_email,product_key,package_name,player_id,amount,status,created_at,updated_at FROM product_orders ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END,created_at DESC LIMIT 300");return sendJson(res,200,{orders:result.rows});}
       catch(e){console.error('Admin orders list error:',e.message);return sendJson(res,503,{error:'অর্ডারের তালিকা পাওয়া যাচ্ছে না'});}
     }
-    const orderStatusMatch=pathname.match(/^\\/api\\/admin\\/orders\\/(\\d+)\\/status$/);
+    const orderStatusMatch=pathname.match(/^\/api\/admin\/orders\/(\d+)\/status$/);
     if(req.method==='POST'&&orderStatusMatch){
       const id=Number(orderStatusMatch[1]),body=await readJson(req,4096),status=String(body.status||'').toLowerCase();
       if(status!=='completed'&&status!=='rejected')return sendJson(res,400,{error:'সঠিক অর্ডার স্ট্যাটাস দিন'});
