@@ -18,6 +18,9 @@ function ensurePaymentDb() {
     await paymentPool.query("CREATE UNIQUE INDEX IF NOT EXISTS wallet_transactions_add_money_once ON wallet_transactions (source, reference_id) WHERE source = 'add_money_request' AND type = 'credit'");
     await paymentPool.query("ALTER TABLE add_money_requests ADD COLUMN IF NOT EXISTS credited_at TIMESTAMPTZ");
     await paymentPool.query("ALTER TABLE add_money_requests ADD COLUMN IF NOT EXISTS credited_by VARCHAR(120)");
+    await paymentPool.query("CREATE TABLE IF NOT EXISTS product_orders (id BIGSERIAL PRIMARY KEY, user_sub TEXT NOT NULL, user_name VARCHAR(120) NOT NULL DEFAULT '', user_email VARCHAR(254) NOT NULL DEFAULT '', product_key VARCHAR(20) NOT NULL, package_name VARCHAR(120) NOT NULL, player_id VARCHAR(40) NOT NULL, amount INTEGER NOT NULL CHECK (amount > 0), status VARCHAR(12) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','completed','rejected')), request_key VARCHAR(100) NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), UNIQUE(user_sub,request_key))");
+    await paymentPool.query("CREATE UNIQUE INDEX IF NOT EXISTS wallet_transactions_product_order_once ON wallet_transactions (source, reference_id) WHERE source IN ('product_order','product_refund')");
+
   })().catch(function(e){paymentDbReady=null;throw e;});
   return paymentDbReady;
 }
@@ -930,6 +933,40 @@ async function handleApi(req, res, pathname) {
         return sendJson(res,200,{balance:Number(account.rows[0].balance),transactions:history.rows});
       } catch(e){console.error('Wallet load error:',e.message);return sendJson(res,503,{error:'Wallet তথ্য পাওয়া যাচ্ছে না'});}
     }
+    if (req.method === 'POST' && pathname === '/api/orders') {
+      const user=getGoogleSession(req); if(!user)return sendJson(res,401,{error:'অর্ডার করতে Google দিয়ে লগইন করুন'});
+      const body=await readJson(req,8192);
+      const key=String(body.productKey||''), packageName=String(body.packageName||'').trim(), playerId=String(body.playerId||'').trim(), requestKey=String(body.requestKey||'').trim();
+      const product=PRODUCTS.find(function(p){return p.key===key&&p.grid;});
+      if(!product)return sendJson(res,400,{error:'প্রোডাক্ট নির্বাচন ঠিক নেই'});
+      if(!/^[0-9]{6,20}$/.test(playerId))return sendJson(res,400,{error:'সঠিক Player ID দিন'});
+      if(!/^[A-Za-z0-9_-]{12,100}$/.test(requestKey))return sendJson(res,400,{error:'অর্ডার অনুরোধটি আবার দিন'});
+      const defaults=getDefaults(), packages=(config.prod&&config.prod[key]&&config.prod[key].packages)||((defaults[key]||{}).packages)||[];
+      const selected=packages.find(function(p){return p.name===packageName;});
+      if(!selected||!Number.isInteger(Number(selected.price))||Number(selected.price)<=0)return sendJson(res,400,{error:'প্যাকেজ বা দাম যাচাই করা যায়নি'});
+      let client=null;
+      try{
+        await ensurePaymentDb(); client=await paymentPool.connect(); await client.query('BEGIN');
+        await client.query("INSERT INTO wallet_accounts (user_sub,user_email,user_name) VALUES ($1,$2,$3) ON CONFLICT (user_sub) DO NOTHING",[user.sub,user.email||'',user.name||'']);
+        const existing=await client.query('SELECT id,status,amount FROM product_orders WHERE user_sub=$1 AND request_key=$2',[user.sub,requestKey]);
+        if(existing.rowCount){await client.query('ROLLBACK');return sendJson(res,200,{order:existing.rows[0],duplicate:true});}
+        const acct=await client.query('SELECT balance FROM wallet_accounts WHERE user_sub=$1 FOR UPDATE',[user.sub]);
+        const amount=Number(selected.price), balance=Number(acct.rows[0].balance);
+        if(balance<amount){await client.query('ROLLBACK');return sendJson(res,409,{error:'ওয়ালেটে পর্যাপ্ত টাকা নেই',balance:balance,required:amount});}
+        const created=await client.query("INSERT INTO product_orders (user_sub,user_name,user_email,product_key,package_name,player_id,amount,request_key) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,status,amount,created_at",[user.sub,user.name||'',user.email||'',key,packageName,playerId,amount,requestKey]);
+        const order=created.rows[0];
+        await client.query('UPDATE wallet_accounts SET balance=balance-$1,updated_at=NOW() WHERE user_sub=$2',[amount,user.sub]);
+        await client.query("INSERT INTO wallet_transactions (user_sub,amount,type,source,reference_id,description) VALUES ($1,$2,'debit','product_order',$3,$4)",[user.sub,amount,order.id,'Product order #'+order.id+' - '+packageName]);
+        await client.query('COMMIT');
+        return sendJson(res,201,{order:order,balance:balance-amount,message:'অর্ডার জমা হয়েছে। অ্যাডমিন ডেলিভারি সম্পন্ন করবেন।'});
+      }catch(e){try{await client.query('ROLLBACK')}catch(_){};console.error('Product order error:',e.message);return sendJson(res,503,{error:'অর্ডার জমা হয়নি। টাকা কাটা হয়নি—আবার চেষ্টা করুন'});}
+      finally{if(client)client.release();}
+    }
+    if(req.method==='GET'&&pathname==='/api/orders/mine'){
+      const user=getGoogleSession(req);if(!user)return sendJson(res,401,{error:'লগইন করুন'});
+      try{await ensurePaymentDb();const result=await paymentPool.query('SELECT id,product_key,package_name,player_id,amount,status,created_at,updated_at FROM product_orders WHERE user_sub=$1 ORDER BY created_at DESC LIMIT 50',[user.sub]);return sendJson(res,200,{orders:result.rows});}
+      catch(e){console.error('My orders error:',e.message);return sendJson(res,503,{error:'অর্ডারের তালিকা পাওয়া যাচ্ছে না'});}
+    }
     if (req.method === 'POST' && pathname === '/api/payments/request') {
       const user = getGoogleSession(req);
       if (!user) return sendJson(res, 401, { error: 'টাকা যোগের অনুরোধ করতে Google দিয়ে লগইন করুন' });
@@ -952,6 +989,32 @@ async function handleApi(req, res, pathname) {
     if (!pathname.startsWith('/api/admin/')) return sendJson(res, 404, { error: 'Not found' });
     if (!isAuthed(req)) return sendJson(res, 401, { error: 'লগইন করুন' });
 
+    if(req.method==='GET'&&pathname==='/api/admin/orders'){
+      try{await ensurePaymentDb();const result=await paymentPool.query("SELECT id,user_name,user_email,product_key,package_name,player_id,amount,status,created_at,updated_at FROM product_orders ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END,created_at DESC LIMIT 300");return sendJson(res,200,{orders:result.rows});}
+      catch(e){console.error('Admin orders list error:',e.message);return sendJson(res,503,{error:'অর্ডারের তালিকা পাওয়া যাচ্ছে না'});}
+    }
+    const orderStatusMatch=pathname.match(/^\\/api\\/admin\\/orders\\/(\\d+)\\/status$/);
+    if(req.method==='POST'&&orderStatusMatch){
+      const id=Number(orderStatusMatch[1]),body=await readJson(req,4096),status=String(body.status||'').toLowerCase();
+      if(status!=='completed'&&status!=='rejected')return sendJson(res,400,{error:'সঠিক অর্ডার স্ট্যাটাস দিন'});
+      let client=null;
+      try{
+        await ensurePaymentDb();client=await paymentPool.connect();await client.query('BEGIN');
+        const locked=await client.query('SELECT * FROM product_orders WHERE id=$1 FOR UPDATE',[id]);
+        if(!locked.rowCount){await client.query('ROLLBACK');return sendJson(res,404,{error:'অর্ডার পাওয়া যায়নি'});}
+        const order=locked.rows[0];
+        if(order.status!=='pending'){await client.query('ROLLBACK');return sendJson(res,409,{error:'অর্ডারটির সিদ্ধান্ত আগেই হয়েছে'});}
+        if(status==='rejected'){
+          await client.query("INSERT INTO wallet_accounts (user_sub,user_email,user_name) VALUES ($1,$2,$3) ON CONFLICT (user_sub) DO NOTHING",[order.user_sub,order.user_email,order.user_name]);
+          await client.query('UPDATE wallet_accounts SET balance=balance+$1,updated_at=NOW() WHERE user_sub=$2',[order.amount,order.user_sub]);
+          await client.query("INSERT INTO wallet_transactions (user_sub,amount,type,source,reference_id,description) VALUES ($1,$2,'credit','product_refund',$3,$4)",[order.user_sub,order.amount,id,'Refund for rejected order #'+id]);
+        }
+        await client.query('UPDATE product_orders SET status=$1,updated_at=NOW() WHERE id=$2',[status,id]);
+        await client.query('COMMIT');
+        return sendJson(res,200,{orderId:id,status:status,refunded:status==='rejected'});
+      }catch(e){try{await client.query('ROLLBACK')}catch(_){};console.error('Admin order status error:',e.message);return sendJson(res,503,{error:'অর্ডার আপডেট করা যায়নি'});}
+      finally{if(client)client.release();}
+    }
     if (req.method === 'GET' && pathname === '/api/admin/payments') {
       try { await ensurePaymentDb(); const result=await paymentPool.query("SELECT id,user_name,user_email,payment_method,amount,transaction_id,status,created_at,credited_at,credited_by FROM add_money_requests ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END,created_at DESC LIMIT 200"); return sendJson(res,200,{requests:result.rows}); }
       catch(e){console.error('Admin payment list error:',e.message);return sendJson(res,503,{error:'ডাটাবেসে অনুরোধের তালিকা পাওয়া যাচ্ছে না'});}
