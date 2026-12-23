@@ -2415,8 +2415,15 @@ setInterval(fetchFreshAccountConfig, 15000);
     if(!sel.name){toast('আগে একটি রিচার্জ প্যাকেজ সিলেক্ট করুন');return;}
     if(uid.length<6){toast('সঠিক প্লেয়ার আইডি দিন');document.getElementById('uid').focus();return;}
     var orderBtn=buy; orderBtn.disabled=true;
-    toast('✓ Complete (Demo) — কোনো টাকা কাটা হয়নি, আসল টপ-আপ হয়নি।');
-    setTimeout(function(){orderBtn.disabled=false;},500);
+    (async function(){
+      try{
+        var response=await fetch('/api/orders',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({productKey:'ff',packageName:sel.name,playerId:uid,requestKey:(window.crypto&&crypto.randomUUID?crypto.randomUUID():('ord_'+Date.now()+'_'+Math.random().toString(36).slice(2)))})});
+        var result=await response.json().catch(function(){return {}});
+        if(!response.ok) throw new Error(result.error||'অর্ডার জমা হয়নি');
+        toast('✓ অর্ডার জমা হয়েছে। Admin যাচাই করে ম্যানুয়ালি ডেলিভারি করবেন। Wallet থেকে টাকা কাটা হয়নি।');
+      }catch(err){toast(err.message||'অর্ডার জমা হয়নি');}
+      finally{orderBtn.disabled=false;}
+    })();
   });
   upd();
 })();
@@ -2501,8 +2508,15 @@ setInterval(fetchFreshAccountConfig, 15000);
     if(!sel.name){toast('আগে একটি রিচার্জ প্যাকেজ সিলেক্ট করুন');return;}
     if(uid.length<6){toast('সঠিক প্লেয়ার আইডি দিন');inp.focus();return;}
     var orderBtn=buy; orderBtn.disabled=true;
-    toast('✓ Complete (Demo) — কোনো টাকা কাটা হয়নি, আসল টপ-আপ হয়নি।');
-    setTimeout(function(){orderBtn.disabled=false;},500);
+    (async function(){
+      try{
+        var response=await fetch('/api/orders',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({productKey:'uid',packageName:sel.name,playerId:uid,requestKey:(window.crypto&&crypto.randomUUID?crypto.randomUUID():('ord_'+Date.now()+'_'+Math.random().toString(36).slice(2)))})});
+        var result=await response.json().catch(function(){return {}});
+        if(!response.ok) throw new Error(result.error||'অর্ডার জমা হয়নি');
+        toast('✓ অর্ডার জমা হয়েছে। Admin যাচাই করে ম্যানুয়ালি ডেলিভারি করবেন। Wallet থেকে টাকা কাটা হয়নি।');
+      }catch(err){toast(err.message||'অর্ডার জমা হয়নি');}
+      finally{orderBtn.disabled=false;}
+    })();
   });
   upd();
 })();
@@ -2586,8 +2600,15 @@ setInterval(fetchFreshAccountConfig, 15000);
     if(!sel.name){toast('আগে একটি রিচার্জ প্যাকেজ সিলেক্ট করুন');return;}
     if(uid.length<6){toast('সঠিক প্লেয়ার আইডি দিন');inp.focus();return;}
     var orderBtn=buy; orderBtn.disabled=true;
-    toast('✓ Complete (Demo) — কোনো টাকা কাটা হয়নি, আসল টপ-আপ হয়নি।');
-    setTimeout(function(){orderBtn.disabled=false;},500);
+    (async function(){
+      try{
+        var response=await fetch('/api/orders',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({productKey:'wm',packageName:sel.name,playerId:uid,requestKey:(window.crypto&&crypto.randomUUID?crypto.randomUUID():('ord_'+Date.now()+'_'+Math.random().toString(36).slice(2)))})});
+        var result=await response.json().catch(function(){return {}});
+        if(!response.ok) throw new Error(result.error||'অর্ডার জমা হয়নি');
+        toast('✓ অর্ডার জমা হয়েছে। Admin যাচাই করে ম্যানুয়ালি ডেলিভারি করবেন। Wallet থেকে টাকা কাটা হয়নি।');
+      }catch(err){toast(err.message||'অর্ডার জমা হয়নি');}
+      finally{orderBtn.disabled=false;}
+    })();
   });
   upd();
 })();
@@ -2671,8 +2692,15 @@ setInterval(fetchFreshAccountConfig, 15000);
     if(!sel.name){toast('আগে একটি রিচার্জ প্যাকেজ সিলেক্ট করুন');return;}
     if(uid.length<6){toast('সঠিক প্লেয়ার আইডি দিন');inp.focus();return;}
     var orderBtn=buy; orderBtn.disabled=true;
-    toast('✓ Complete (Demo) — কোনো টাকা কাটা হয়নি, আসল টপ-আপ হয়নি।');
-    setTimeout(function(){orderBtn.disabled=false;},500);
+    (async function(){
+      try{
+        var response=await fetch('/api/orders',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({productKey:'wl',packageName:sel.name,playerId:uid,requestKey:(window.crypto&&crypto.randomUUID?crypto.randomUUID():('ord_'+Date.now()+'_'+Math.random().toString(36).slice(2)))})});
+        var result=await response.json().catch(function(){return {}});
+        if(!response.ok) throw new Error(result.error||'অর্ডার জমা হয়নি');
+        toast('✓ অর্ডার জমা হয়েছে। Admin যাচাই করে ম্যানুয়ালি ডেলিভারি করবেন। Wallet থেকে টাকা কাটা হয়নি।');
+      }catch(err){toast(err.message||'অর্ডার জমা হয়নি');}
+      finally{orderBtn.disabled=false;}
+    })();
   });
   upd();
 })();
@@ -2756,8 +2784,15 @@ setInterval(fetchFreshAccountConfig, 15000);
     if(!sel.name){toast('আগে একটি রিচার্জ প্যাকেজ সিলেক্ট করুন');return;}
     if(uid.length<6){toast('সঠিক প্লেয়ার আইডি দিন');inp.focus();return;}
     var orderBtn=buy; orderBtn.disabled=true;
-    toast('✓ Complete (Demo) — কোনো টাকা কাটা হয়নি, আসল টপ-আপ হয়নি।');
-    setTimeout(function(){orderBtn.disabled=false;},500);
+    (async function(){
+      try{
+        var response=await fetch('/api/orders',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({productKey:'lu',packageName:sel.name,playerId:uid,requestKey:(window.crypto&&crypto.randomUUID?crypto.randomUUID():('ord_'+Date.now()+'_'+Math.random().toString(36).slice(2)))})});
+        var result=await response.json().catch(function(){return {}});
+        if(!response.ok) throw new Error(result.error||'অর্ডার জমা হয়নি');
+        toast('✓ অর্ডার জমা হয়েছে। Admin যাচাই করে ম্যানুয়ালি ডেলিভারি করবেন। Wallet থেকে টাকা কাটা হয়নি।');
+      }catch(err){toast(err.message||'অর্ডার জমা হয়নি');}
+      finally{orderBtn.disabled=false;}
+    })();
   });
   upd();
 })();
@@ -2841,8 +2876,15 @@ setInterval(fetchFreshAccountConfig, 15000);
     if(!sel.name){toast('আগে একটি রিচার্জ প্যাকেজ সিলেক্ট করুন');return;}
     if(uid.length<6){toast('সঠিক প্লেয়ার আইডি দিন');inp.focus();return;}
     var orderBtn=buy; orderBtn.disabled=true;
-    toast('✓ Complete (Demo) — কোনো টাকা কাটা হয়নি, আসল টপ-আপ হয়নি।');
-    setTimeout(function(){orderBtn.disabled=false;},500);
+    (async function(){
+      try{
+        var response=await fetch('/api/orders',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({productKey:'in',packageName:sel.name,playerId:uid,requestKey:(window.crypto&&crypto.randomUUID?crypto.randomUUID():('ord_'+Date.now()+'_'+Math.random().toString(36).slice(2)))})});
+        var result=await response.json().catch(function(){return {}});
+        if(!response.ok) throw new Error(result.error||'অর্ডার জমা হয়নি');
+        toast('✓ অর্ডার জমা হয়েছে। Admin যাচাই করে ম্যানুয়ালি ডেলিভারি করবেন। Wallet থেকে টাকা কাটা হয়নি।');
+      }catch(err){toast(err.message||'অর্ডার জমা হয়নি');}
+      finally{orderBtn.disabled=false;}
+    })();
   });
   upd();
 })();
