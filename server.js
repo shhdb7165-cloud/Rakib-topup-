@@ -936,7 +936,7 @@ async function handleApi(req, res, pathname) {
       } catch(e){console.error('Wallet load error:',e.message);return sendJson(res,503,{error:'Wallet তথ্য পাওয়া যাচ্ছে না'});}
     }
     if (req.method === 'POST' && pathname === '/api/orders') {
-      return sendJson(res,503,{error:'Free Fire Top-up সাময়িকভাবে বন্ধ। বৈধ supplier ও delivery API যুক্ত হলে আবার চালু হবে।'});
+      // Live manual-order mode: accept requests for admin review; do not debit wallet.
       const user=getGoogleSession(req); if(!user)return sendJson(res,401,{error:'অর্ডার করতে Google দিয়ে লগইন করুন'});
       const body=await readJson(req,8192);
       const key=String(body.productKey||''), packageName=String(body.packageName||'').trim(), playerId=String(body.playerId||'').trim(), requestKey=String(body.requestKey||'').trim();
@@ -953,21 +953,17 @@ async function handleApi(req, res, pathname) {
         await client.query("INSERT INTO wallet_accounts (user_sub,user_email,user_name) VALUES ($1,$2,$3) ON CONFLICT (user_sub) DO NOTHING",[user.sub,user.email||'',user.name||'']);
         const existing=await client.query('SELECT id,status,amount FROM product_orders WHERE user_sub=$1 AND request_key=$2',[user.sub,requestKey]);
         if(existing.rowCount){await client.query('ROLLBACK');return sendJson(res,200,{order:existing.rows[0],duplicate:true});}
-        const acct=await client.query('SELECT balance FROM wallet_accounts WHERE user_sub=$1 FOR UPDATE',[user.sub]);
-        const amount=Number(selected.price), balance=Number(acct.rows[0].balance);
-        if(balance<amount){await client.query('ROLLBACK');return sendJson(res,409,{error:'ওয়ালেটে পর্যাপ্ত টাকা নেই',balance:balance,required:amount});}
+        const amount=Number(selected.price);
         const created=await client.query("INSERT INTO product_orders (user_sub,user_name,user_email,product_key,package_name,player_id,amount,request_key) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,status,amount,created_at",[user.sub,user.name||'',user.email||'',key,packageName,playerId,amount,requestKey]);
         const order=created.rows[0];
-        await client.query('UPDATE wallet_accounts SET balance=balance-$1,updated_at=NOW() WHERE user_sub=$2',[amount,user.sub]);
-        await client.query("INSERT INTO wallet_transactions (user_sub,amount,type,source,reference_id,description) VALUES ($1,$2,'debit','product_order',$3,$4)",[user.sub,amount,order.id,'Product order #'+order.id+' - '+packageName]);
         await client.query('COMMIT');
-        return sendJson(res,201,{order:order,balance:balance-amount,message:'অর্ডার জমা হয়েছে। অ্যাডমিন ডেলিভারি সম্পন্ন করবেন।'});
+        return sendJson(res,201,{order:order,message:'অর্ডার জমা হয়েছে। Admin যাচাই করে ম্যানুয়ালি ডেলিভারি করবেন; কোনো টাকা কাটা হয়নি।'});
       }catch(e){try{await client.query('ROLLBACK')}catch(_){};console.error('Product order error:',e.message);return sendJson(res,503,{error:'অর্ডার জমা হয়নি। টাকা কাটা হয়নি—আবার চেষ্টা করুন'});}
       finally{if(client)client.release();}
     }
     if(req.method==='GET'&&pathname==='/api/orders/mine'){
       const user=getGoogleSession(req);if(!user)return sendJson(res,401,{error:'লগইন করুন'});
-      try{await ensurePaymentDb();const result=await paymentPool.query('SELECT id,product_key,package_name,player_id,amount,status,created_at,updated_at FROM product_orders WHERE user_sub=$1 ORDER BY created_at DESC LIMIT 50',[user.sub]);return sendJson(res,200,{orders:result.rows});}
+      try{await ensurePaymentDb();const result=await paymentPool.query('SELECT id,product_key,package_name,player_id,amount,status,delivery_note,created_at,updated_at FROM product_orders WHERE user_sub=$1 ORDER BY created_at DESC LIMIT 50',[user.sub]);return sendJson(res,200,{orders:result.rows});}
       catch(e){console.error('My orders error:',e.message);return sendJson(res,503,{error:'অর্ডারের তালিকা পাওয়া যাচ্ছে না'});}
     }
     if (req.method === 'POST' && pathname === '/api/payments/request') {
@@ -1009,11 +1005,7 @@ async function handleApi(req, res, pathname) {
         if(!locked.rowCount){await client.query('ROLLBACK');return sendJson(res,404,{error:'অর্ডার পাওয়া যায়নি'});}
         const order=locked.rows[0];
         if(order.status!=='pending'){await client.query('ROLLBACK');return sendJson(res,409,{error:'অর্ডারটির সিদ্ধান্ত আগেই হয়েছে'});}
-        if(status==='rejected'){
-          await client.query("INSERT INTO wallet_accounts (user_sub,user_email,user_name) VALUES ($1,$2,$3) ON CONFLICT (user_sub) DO NOTHING",[order.user_sub,order.user_email,order.user_name]);
-          await client.query('UPDATE wallet_accounts SET balance=balance+$1,updated_at=NOW() WHERE user_sub=$2',[order.amount,order.user_sub]);
-          await client.query("INSERT INTO wallet_transactions (user_sub,amount,type,source,reference_id,description) VALUES ($1,$2,'credit','product_refund',$3,$4)",[order.user_sub,order.amount,id,'Refund for rejected order #'+id]);
-        }
+        // Manual orders do not debit or refund wallet funds.
         await client.query('UPDATE product_orders SET status=$1,delivery_note=$2,updated_at=NOW() WHERE id=$3',[status,status==='completed'?deliveryNote:'',id]);
         await client.query('COMMIT');
         return sendJson(res,200,{orderId:id,status:status,refunded:status==='rejected'});
